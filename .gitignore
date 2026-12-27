@@ -1,0 +1,7 @@
+# Keep novel exports and personal backups out of GitHub.
+*.author-studio.json
+*.author-studio.backup.json
+studio.json
+studio.last-good.json
+data/
+backups/
