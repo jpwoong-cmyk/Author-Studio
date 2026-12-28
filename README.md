@@ -1,3 +1,11 @@
+# Author Studio 2.2
+
+Export project saves one novel including its current working draft, review and revisions, accepted passages, profiles, genre, canon, wiki and a copy of global generation preferences. Import project opens a separate copy. Choose Cancel on the settings question to keep existing global preferences. Model files are separate. Markdown exports only the accepted story. Acceptance starts a fresh draft and clears its working history.
+
+Story wiki autosaves. Enter mixed genres together. Title matching uses the chapter, direction, draft, revision prompt and last two passages. Priority articles go first. The wiki excerpt budget is 60% of the context window number measured in characters, capped at 6000. Long entries can crowd out later entries. Author-only articles are excluded from prompt assembly but included in backups. Keep key rules in the story bible. The preview shows wiki text only.
+
+To upgrade, export a backup and replace the files at your existing Pages root. Keep the same browser profile and site path. The previous setup instructions below still apply.
+
 # Author Studio v2.1 — AI Team Edition
 
 Static GitHub Pages application. No Python, npm, cloud AI API key or hosted database is required.
