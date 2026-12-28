@@ -1,3 +1,15 @@
+# Author Studio 2.4 — Character Workshop
+
+Export each current project before replacing the GitHub Pages root files. Keep the same URL and browser profile. Existing profiles remain as baseline facts. Their older automatically appended notes have no source dates, so review them manually for future spoilers.
+
+Choose Stheno as AI 01 and a JSON-capable model as AI 02. In Characters, add a character with a name or working name. Describe them, respond to questions, review proposed replacements and apply selected fields. Unchecked suggestions are discarded on apply. Lock fixed details. Manual edits save automatically. Enter aliases separated by commas. Chat history persists in project backups. Each request uses the last ten chat messages, profile and pending suggestions. AI 01 must support JSON output.
+
+Writing desk defaults to Creative. Any autonomy option is prompt guidance. Names and aliases in scene directions prioritise relevant profiles. Context is limited. Profiles are global to a novel. Accepted history is ordered through the target chapter, with up to three recent observations per character. Keep future plot secrets in author-only wiki entries.
+
+With auto sync enabled, AI 02 extracts observations after acceptance. Discovered names appear as provisional profiles. Review uncertain references in the cast list. A unique first name can match an existing full name. For unrelated people with similar names use distinct full names and check suggestions. Relationships are textual observations. History notes can be corrected or removed. Editing passage text invalidates its observations. Deletion removes its history. Run Sync to rebuild from accepted passages. Rebuilding replaces custom observation edits. Discovered profiles without relevant history stay out of prompts until promoted or edited.
+
+The tests use simulated model responses and browser controls. No local model weights are included.
+
 # Author Studio 2.3
 
 Choose Whole chapter or Section within a chapter on the Writing desk. Titles identify chapters, so use unique titles. Existing text is retained. Accepting a section keeps the parent selected. Blank section names receive a number. At a chapter boundary, the move arrow moves the entire chapter. Existing passages stay in their original order on upgrade. Edit a passage to set its chapter and optional section title. JSON restores the structure and Markdown uses nested headings.
