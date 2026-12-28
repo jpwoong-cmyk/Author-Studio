@@ -1,8 +1,12 @@
+# Author Studio 2.4.1
+
+Chat with AI 01 accepts natural language replies. Generate profile sends saved conversation and unsent notes to AI 02 in batches for preview. Write into profile sends your instruction to AI 01, then AI 02 uses the latest six messages to populate unlocked fields immediately. Auto-fill is optional per character and off by default. It applies author-confirmed details from the last six messages after chat. AI 01 sees the latest twelve messages and the approved profile. Use Generate for older context. Review the results. A single undo is available until conflicting edits. If extraction fails, chat is saved. Use an Ollama version and AI 02 model supporting structured outputs.
+
 # Author Studio 2.4 — Character Workshop
 
 Export each current project before replacing the GitHub Pages root files. Keep the same URL and browser profile. Existing profiles remain as baseline facts. Their older automatically appended notes have no source dates, so review them manually for future spoilers.
 
-Choose Stheno as AI 01 and a JSON-capable model as AI 02. In Characters, add a character with a name or working name. Describe them, respond to questions, review proposed replacements and apply selected fields. Unchecked suggestions are discarded on apply. Lock fixed details. Manual edits save automatically. Enter aliases separated by commas. Chat history persists in project backups. Each request uses the last ten chat messages, profile and pending suggestions. AI 01 must support JSON output.
+Choose Stheno as AI 01 and a JSON-capable model as AI 02. In Characters, add a character with a name or working name. Describe them, respond to questions, review proposed replacements and apply selected fields. Unchecked suggestions are discarded on apply. Lock fixed details. Manual edits save automatically. Enter aliases separated by commas. Chat history persists in project backups.  AI 02 handles structured output in 2.4.1.
 
 Writing desk defaults to Creative. Any autonomy option is prompt guidance. Names and aliases in scene directions prioritise relevant profiles. Context is limited. Profiles are global to a novel. Accepted history is ordered through the target chapter, with up to three recent observations per character. Keep future plot secrets in author-only wiki entries.
 

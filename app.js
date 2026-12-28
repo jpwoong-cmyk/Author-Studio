@@ -181,24 +181,72 @@ function applyChanges(c,patch){
  }
  c.discovered=false;c.updatedAt=stamp()
 }
-async function converse(c){
- const model=roleModel(1),p=project(),text=c.message?.trim(),snapshot=JSON.stringify(facts(c));
- if(busy()||!text)return notify('Enter a message and wait for any running task.');
- if(!online||!model)return notify('Connect Ollama and select AI 01 in Models.');
- if(c.pending&&Object.keys(c.pending).length&&!confirm('Replace the pending suggestions with a fresh proposal based on this conversation?'))return;
- castBusy=true;updateDraftMeta();setStatus('castStatus',model+' is reading your notes…');
- try{
- const messages=[{role:'system',content:'Discuss one fictional character with the author. Return JSON {"reply":"short conversational answer or one useful follow-up question","changes":{}}. Propose complete replacement values as strings for supported fields only. Preserve earlier facts unless corrected. Keep speculative ideas in reply until confirmed. Never invent missing facts. Fields: '+JSON.stringify(traits)+' Genre: '+p.genre+' Approved profile: '+JSON.stringify(facts(c))+' Pending: '+JSON.stringify(c.pending||{})+' Locked: '+JSON.stringify(c.locks||[])},...(c.chat||[]).slice(-10),{role:'user',content:text}];
- const result=await api('/api/chat',{model,messages,stream:false,format:'json',options:{...generationOptions(),temperature:.45},keep_alive:keepAlive()});
- if(snapshot!==JSON.stringify(facts(c)))throw Error('Profile changed while waiting. Send again.');const data=JSON.parse(result.message.content);
- if(typeof data.reply!=='string'||!data.reply.trim())throw Error('Missing reply. Try a shorter message.');
- const changes={};for(const [k,value] of Object.entries(data.changes||{})){
- const v=Array.isArray(value)?value.join(', '):value;
- if(Object.hasOwn(traits,k)&&!c.locks?.includes(k)&&['string','number'].includes(typeof v)&&String(v).trim()&&String(v)!==String(c[k]||''))changes[k]=String(v)
+function writeProfile(c,patch){
+ const changed={};
+ for(const [k,v] of Object.entries(patch)){
+ if(!Object.hasOwn(traits,k)||c.locks?.includes(k)||typeof v!=='string'||!v.trim())continue;
+ if(['name','aliases'].includes(k)&&v.split(',').some(n=>project().characters.some(x=>x!==c&&names(x).includes(n.trim().toLowerCase()))))throw Error('Duplicate name or alias. Resolve the identity first.');
+ if(String(c[k]||'')!==v.trim())changed[k]=v.trim()
  }
- (c.chat??=[]).push({role:'user',content:text},{role:'assistant',content:data.reply});c.pending=changes;if(c.message.trim()===text)c.message='';
- renderCast();await saveNow();setStatus('castStatus','Reply saved for '+c.name+'. Only applied changes enter the profile.')
- }catch(e){setStatus('castStatus','Workshop error — '+e.message+' Your message is still editable.',true)}
+ const keys=Object.keys(changed);
+ if(keys.length){
+ c.undoProfile={before:Object.fromEntries(keys.map(k=>[k,c[k]??''])),discovered:!!c.discovered};
+ applyChanges(c,changed);c.undoProfile.after=JSON.stringify(facts(c))
+ }
+ return keys.map(k=>traits[k]).join(', ')
+}
+function undoProfile(c){
+ if(busy())return;
+ const u=c.undoProfile;if(!u)return;
+ if(JSON.stringify(facts(c))!==u.after||Object.keys(u.before).some(k=>c.locks?.includes(k)))return notify('Profile edited or locked since the update. Undo skipped.');
+ Object.assign(c,u.before);c.discovered=u.discovered;delete c.undoProfile;repaint();setStatus('castStatus','Last profile update reversed.')
+}
+async function converse(c,mode='chat'){
+ if(busy())return notify('Wait for the current task.');
+ const p=project(),text=c.message?.trim()||'',talk=mode!=='generate',direct=mode==='write'||(mode==='chat'&&c.autoFill);
+ if(!online||talk&&!roleModel(1)||(!talk||direct)&&!roleModel(2))return notify('Connect Ollama and configure the required models.');
+ if(!text&&(talk||!c.chat?.length))return notify('Describe your character first.');
+ const snapshot=()=>JSON.stringify([facts(c),c.locks,c.pending]),initial=snapshot();
+ const ctl=new AbortController();castBusy=true;updateDraftMeta();
+ const status=(s,error=false)=>setStatus('castStatus',c.name+' — '+s,error);
+ const stop=button('Stop',()=>ctl.abort());$('castStatus').append(stop);
+ function progress(s){status(s);$('castStatus').append(stop)}
+ async function askModel(role,messages,format){
+ const res=await api('/api/chat',{model:roleModel(role),messages,stream:false,format,options:{...generationOptions(),temperature:role===1 ? .55 : .1},keep_alive:keepAlive()},ctl.signal);
+ const value=res.message?.content?.trim();if(!value)throw Error('AI 0'+role+' returned empty text.');return value
+ }
+ try{
+ const log=c.chat??=[];
+ if(talk){
+ progress('AI 01 is replying…');
+ const reply=await askModel(1,[{role:'system',content:'You are a character co-writer. Answer in natural prose, never JSON. Focus on '+c.name+'. Genre: '+p.genre+'. Current profile: '+JSON.stringify(facts(c))+'. Respect decisions left for later. Never require questions. '+(mode==='write'?'Write the requested character change now as a concise concrete description. Avoid unrelated changes.':'Answer directly. Offer ideas as suggestions only. Ask at most one question if genuinely useful.')},...log.slice(-12),{role:'user',content:text}]);
+ log.push({role:'user',content:text},{role:'assistant',content:reply})
+ }else if(text)log.push({role:'user',content:text});
+ if(c.message?.trim()===text)c.message='';
+ renderCast();if(!await saveNow())throw Error('Could not save conversation. Export a backup.');
+ if(talk&&!direct){status('Reply saved. Generate profile when ready.');return}
+ const keys=Object.keys(traits).filter(k=>!c.locks?.includes(k));
+ if(!keys.length)throw Error('All fields are locked.');
+ const schema={type:'object',required:keys,properties:Object.fromEntries(keys.map(k=>[k,{type:'string'}])),additionalProperties:false};
+ const length=Math.max(900,Math.floor(db.settings.numCtx*1.1)),chunks=[];
+ const transcript=(mode==='generate'?log:log.slice(-6)).map(m=>(m.role==='user'?'AUTHOR':'AI 01')+': '+m.content).join('\n');
+ for(let i=0;i<transcript.length;i+=length)chunks.push(transcript.slice(i,i+length));
+ const patch={};
+ for(const [i,part] of chunks.entries()){
+ progress('AI 02 is reading character notes '+(i+1)+' / '+chunks.length+'…');
+ const out=await askModel(2,[{role:'system',content:'Return only a flat JSON object with updated fields for this one character. Use exact keys from '+JSON.stringify(traits)+'. Values are complete merged strings, aliases comma separated. Preserve existing facts unless corrected. Return empty strings for unchanged, unknown or undecided values. Exclude locked fields. Later author corrections take priority. Never invent facts. '+(mode==='write'?'Use earlier messages only to resolve references. Use the latest AI 01 description as authorised by the author, changing only requested fields.':'Use author-confirmed facts only. Ignore unapproved AI suggestions and questions.')},{role:'user',content:'Profile so far: '+JSON.stringify({...facts(c),...patch})+'\nConversation:\n'+part}],schema);
+ const data=JSON.parse(out);if(!data||typeof data!=='object'||Array.isArray(data))throw Error('Invalid field response.');
+ for(const [k,v] of Object.entries(data.changes||data))if(keys.includes(k)&&typeof v==='string'&&v.trim())patch[k]=v.trim()
+ }
+ if(initial!==snapshot())throw Error('Profile changed during generation. Try again.');
+ for(const k of Object.keys(patch))if(patch[k]===String(c[k]||''))delete patch[k];
+ if(!Object.keys(patch).length){status('No new unlocked details found. Your conversation is saved.');return}
+ if(direct){
+ const result=writeProfile(c,patch);for(const k of Object.keys(patch))if(c.pending)delete c.pending[k];
+ status('Updated '+result+'. You can undo this update.')
+ }else{c.pending=patch;status('Review the proposed fields below and apply your choices.')}
+ renderCast();await saveNow()
+ }catch(e){status((e.name==='AbortError'?'Stopped.':e.message)+' Saved messages remain available. Retry with Generate profile.',true)}
  finally{castBusy=false;updateDraftMeta()}
 }
 function renderCast(){
@@ -218,16 +266,21 @@ function renderCast(){
  for(const x of p.characters){const b=button(x.name,()=>{selectedCharacter=x.id;renderCast()});b.className='list-item'+(x===c?' selected':'');b.append(el('small','',x.discovered?'From manuscript · review':x.role||'Character'));list.append(b)}
  detail.append(el('h3','',c.name));
  const log=el('div','dialogue');for(const m of c.chat||[])log.append(el('div',m.role,m.content));
- if(!log.children.length)log.append(el('p','hint','Describe this character in your own words. AI 01 will suggest profile changes and ask follow-up questions.'));
+ if(!log.children.length)log.append(el('p','hint','Describe this character in your own words. Chat for ideas, or generate a profile straight from your notes.'));
  const msg=el('textarea');msg.rows=3;msg.placeholder='How do they behave around someone they trust?';msg.value=c.message||'';msg.oninput=()=>{c.message=msg.value;scheduleSave()};
- detail.append(log,msg,button('Send to AI 01',()=>converse(c),'primary'));log.scrollTop=log.scrollHeight;
+ const controls=el('div','button-row'),auto=el('input'),label=el('label','check');
+ auto.type='checkbox';auto.checked=!!c.autoFill;auto.onchange=()=>{c.autoFill=auto.checked;scheduleSave()};label.append(auto,el('span','','Auto-fill unlocked fields after each chat message'));
+ controls.append(button('Chat with AI 01',()=>converse(c)),button('Generate profile',()=>converse(c,'generate')),button('Write into profile',()=>converse(c,'write'),'primary'));
+ detail.append(log,msg,controls,label,el('p','hint','Generate previews changes from the whole chat and any unsent notes. Write applies your latest request directly using AI 01 and AI 02.'));
+ if(c.undoProfile)detail.append(button('Undo last profile update',()=>undoProfile(c)));
+ log.scrollTop=log.scrollHeight;
  if(Object.keys(c.pending||{}).length){
  const box=el('div','resolve'),fields={};box.append(el('h3','','Suggested changes'));
  for(const [k,v] of Object.entries(c.pending)){if(!Object.hasOwn(traits,k))continue;const label=el('label','check'),check=el('input');check.type='checkbox';check.checked=!c.locks?.includes(k);check.disabled=!check.checked;fields[k]=check;label.append(check,el('span','',traits[k]+(check.disabled?' · locked':'')));box.append(label,el('p','hint','Current — '+(c[k]||'Empty')),el('div','',v))}
  box.append(button('Apply selected',()=>{
  const patch=Object.fromEntries(Object.entries(c.pending).filter(([k])=>fields[k]?.checked));
  if(['name','aliases'].some(k=>patch[k]&&patch[k].split(',').some(n=>p.characters.some(x=>x!==c&&names(x).includes(n.trim().toLowerCase())))))return notify('Name or alias already belongs to another profile.');
- applyChanges(c,patch);c.pending={};repaint()
+ writeProfile(c,patch);c.pending={};repaint()
  },'primary'),button('Discard',()=>{c.pending={};repaint()}));detail.append(box)
  }
  detail.append(el('hr'),el('h3','','Character profile'),el('p','hint','Manual edits save automatically. Lock a field to prevent AI changes.'));
