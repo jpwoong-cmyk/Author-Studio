@@ -1,8 +1,16 @@
+# Author Studio 2.3
+
+Choose Whole chapter or Section within a chapter on the Writing desk. Titles identify chapters, so use unique titles. Existing text is retained. Accepting a section keeps the parent selected. Blank section names receive a number. At a chapter boundary, the move arrow moves the entire chapter. Existing passages stay in their original order on upgrade. Edit a passage to set its chapter and optional section title. JSON restores the structure and Markdown uses nested headings.
+
+# Author Studio 2.2.1
+
+Set Novel genre above Chapter / section in the Writing desk. It saves automatically for the selected novel and accompanies writing, revision and review prompts.
+
 # Author Studio 2.2
 
 Export project saves one novel including its current working draft, review and revisions, accepted passages, profiles, genre, canon, wiki and a copy of global generation preferences. Import project opens a separate copy. Choose Cancel on the settings question to keep existing global preferences. Model files are separate. Markdown exports only the accepted story. Acceptance starts a fresh draft and clears its working history.
 
-Story wiki autosaves. Enter mixed genres together. Title matching uses the chapter, direction, draft, revision prompt and last two passages. Priority articles go first. The wiki excerpt budget is 60% of the context window number measured in characters, capped at 6000. Long entries can crowd out later entries. Author-only articles are excluded from prompt assembly but included in backups. Keep key rules in the story bible. The preview shows wiki text only.
+Story wiki autosaves.  Title matching uses the chapter, direction, draft, revision prompt and last two passages. Priority articles go first. The wiki excerpt budget is 60% of the context window number measured in characters, capped at 6000. Long entries can crowd out later entries. Author-only articles are excluded from prompt assembly but included in backups. Keep key rules in the story bible. The preview shows wiki text only.
 
 To upgrade, export a backup and replace the files at your existing Pages root. Keep the same browser profile and site path. The previous setup instructions below still apply.
 
